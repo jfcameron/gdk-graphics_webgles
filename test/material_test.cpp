@@ -56,7 +56,7 @@ TEST_CASE("gdk::webgl1es2_material construction", "[gdk::webgl1es2_material]")
     SECTION("every combination of culling and render mode constructs cleanly")
     {
         for (const auto render : {material::render_mode::opaque, material::render_mode::transparent,
-            material::render_mode::additive}) {
+            material::render_mode::additive, material::render_mode::behind}) {
             for (const auto culling : {material::face_culling_mode::none,
                 material::face_culling_mode::front, material::face_culling_mode::back,
                 material::face_culling_mode::front_and_back}) {
@@ -125,6 +125,38 @@ TEST_CASE("**a material's render mode decides blending and depth writing**", "[g
 
         REQUIRE_FALSE(blending());
         REQUIRE(writing_depth());
+        REQUIRE(!webgles_test::glGetError());
+    }
+
+    const auto depth_function = [] {
+        GLint out = 0;
+        glGetIntegerv(GL_DEPTH_FUNC, &out);
+
+        return out;
+    };
+
+    SECTION("behind: blended over what is there, only where it is farther than it, writing no depth")
+    {
+        activate(material::render_mode::behind);
+
+        REQUIRE(blending());
+        REQUIRE(blend_function() == std::pair<GLint, GLint>{GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA});
+        REQUIRE(depth_function() == GL_GREATER);
+        REQUIRE_FALSE(writing_depth());
+        REQUIRE(!webgles_test::glGetError());
+    }
+
+    SECTION("each other mode after behind: only where it is nearer again, writing depth as its own mode does")
+    {
+        for (const auto render : {material::render_mode::opaque, material::render_mode::transparent,
+            material::render_mode::additive}) {
+            activate(material::render_mode::behind);
+            activate(render);
+
+            REQUIRE(depth_function() == GL_LESS);
+            REQUIRE(writing_depth() == (render != material::render_mode::additive));
+        }
+
         REQUIRE(!webgles_test::glGetError());
     }
 }

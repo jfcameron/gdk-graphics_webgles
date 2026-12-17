@@ -66,18 +66,30 @@ std::size_t render_set::entity_count() const {
 }
 
 void render_set::remove(const entity *const apEntity) {
-    if (!apEntity) return;
+    if (!apEntity || !m_unique_entities.erase(apEntity)) return;
 
-    m_unique_entities.erase(apEntity);
+    //! **only the entities of its own material and model gone through**, which it was filed under and never changes:
+    //! every entity of the set was, for each one taken out, and a game dropping two hundred chunks of the land waited
+    //! 5 to 16 ms
+    if (const auto *const pEntity = dynamic_cast<const webgl1es2_entity *>(apEntity)) {
+        const auto material = m_MaterialToModelToEntityCollection.find(pEntity->getMaterial());
 
-    for (auto &[material, models] : m_MaterialToModelToEntityCollection)
-        for (auto &[model, entities] : models)
-            entities.erase(std::remove_if(entities.begin(), entities.end(),
-                [apEntity](const entity_weak_ptr_type &aWeak) {
+        if (material != m_MaterialToModelToEntityCollection.end()) {
+            const auto model = material->second.find(pEntity->getModel());
+
+            if (model != material->second.end()) {
+                std::erase_if(model->second, [apEntity](const entity_weak_ptr_type &aWeak) {
                     const auto pLocked = aWeak.lock();
 
                     return !pLocked || pLocked.get() == apEntity;
-                }), entities.end());
+                });
+
+                if (model->second.empty()) material->second.erase(model);
+            }
+
+            if (material->second.empty()) m_MaterialToModelToEntityCollection.erase(material);
+        }
+    }
 
     prune();
 }
@@ -88,6 +100,7 @@ void webgl1es2_scene::remove(const std::shared_ptr<const entity> &pEntity) {
     m_opaque_set.remove(pEntity.get());
     m_translucent_set.remove(pEntity.get());
     m_additive_set.remove(pEntity.get());
+    m_behind_set.remove(pEntity.get());
 }
 
 namespace {
@@ -234,6 +247,7 @@ void webgl1es2_scene::add(const std::shared_ptr<const entity> &pEntityInterface)
         case material::render_mode::opaque: m_opaque_set.try_add(pEntityInterface); return;
         case material::render_mode::transparent: m_translucent_set.try_add(pEntityInterface); return;
         case material::render_mode::additive: m_additive_set.try_add(pEntityInterface); return;
+        case material::render_mode::behind: m_behind_set.try_add(pEntityInterface); return;
         default: break;
     }
     throw exception("unhandled material render mode");
@@ -316,6 +330,9 @@ void webgl1es2_scene::draw(const gdk::graphics::intvector2_type &aFrameBufferSiz
 
         m_additive_set.draw(current_texture_camera.get(), *m_pState, cameraFrustum,
             viewProjection, m_Uniforms);
+
+        m_behind_set.draw(current_texture_camera.get(), *m_pState, cameraFrustum,
+            viewProjection, m_Uniforms);
     }
 
     for (auto &current_screen_camera : live(m_screen_cameras)) {
@@ -334,9 +351,13 @@ void webgl1es2_scene::draw(const gdk::graphics::intvector2_type &aFrameBufferSiz
 
         m_additive_set.draw(current_screen_camera.get(), *m_pState, cameraFrustum,
             viewProjection, m_Uniforms);
+
+        m_behind_set.draw(current_screen_camera.get(), *m_pState, cameraFrustum,
+            viewProjection, m_Uniforms);
     }
 
     glDepthMask(GL_TRUE);
+    glDepthFunc(GL_LESS);
 }
 
 void webgl1es2_scene::set_float(const std::string_view aName, float aValue) {

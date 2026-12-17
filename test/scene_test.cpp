@@ -9,6 +9,7 @@
 
 #include <gdk/graphics/exception.h>
 #include <gdk/graphics/types.h>
+#include <gdk/graphics/webgl1es2_context.h>
 #include <gdk/graphics/webgl1es2_entity.h>
 #include <gdk/graphics/webgl1es2_material.h>
 #include <gdk/graphics/webgl1es2_model.h>
@@ -17,6 +18,7 @@
 #include <gdk/graphics/webgl1es2_shader_program.h>
 #include <gdk/graphics/webgl1es2_texture_camera.h>
 
+#include <array>
 #include <memory>
 #include <string>
 #include <vector>
@@ -278,6 +280,54 @@ TEST_CASE("gdk::webgl1es2_scene entity membership", "[gdk::webgl1es2_scene]")
         scene.draw(FRAME_BUFFER_SIZE);
 
         REQUIRE(nothing_was_drawn());
+    }
+
+    SECTION("**removing one entity leaves the others of its material and model drawn**, and taking out one the scene "
+        "never held, or one twice, takes out nothing else")
+    {
+        const auto pModel = webgl1es2_model::make_cube();
+        const auto pOtherMaterial = a_material();
+
+        std::vector<std::shared_ptr<webgl1es2_entity>> entities;
+
+        for (int each = 0; each < 3; ++each) {
+            entities.push_back(std::make_shared<webgl1es2_entity>(pModel, pMaterial));
+            entities.back()->set_transform({static_cast<float>(each) - 1.0f, 0, -10}, quaternion_type::identity);
+            scene.add(entities.back());
+        }
+
+        const auto pApart = an_entity(pOtherMaterial, {0, 1, -10});
+        scene.add(pApart);
+
+        const auto pNever = std::make_shared<webgl1es2_entity>(pModel, pMaterial);
+
+        static_cast<void>(test_gl_state().taken());
+        scene.draw(FRAME_BUFFER_SIZE);
+        REQUIRE(test_gl_state().taken().draws == 4);
+
+        scene.remove(entities[1]);
+        scene.remove(pNever);
+        scene.remove(entities[1]);
+
+        scene.draw(FRAME_BUFFER_SIZE);
+        REQUIRE(test_gl_state().taken().draws == 3);
+
+        scene.remove(entities[0]);
+        scene.remove(entities[2]);
+
+        scene.draw(FRAME_BUFFER_SIZE);
+        REQUIRE(test_gl_state().taken().draws == 1);
+
+        scene.remove(pApart);
+
+        scene.draw(FRAME_BUFFER_SIZE);
+        REQUIRE(test_gl_state().taken().draws == 0);
+
+        scene.add(entities[1]);
+
+        scene.draw(FRAME_BUFFER_SIZE);
+        REQUIRE(test_gl_state().taken().draws == 1);
+        REQUIRE(!webgles_test::glGetError());
     }
 
     SECTION("and letting go of an entity takes it out on its own")
@@ -790,6 +840,123 @@ TEST_CASE("**a scene's vec4 array reaches every material it draws, what is past 
 
         REQUIRE(element(0) == std::vector<GLfloat>{-1, -2, -3, -4});
         REQUIRE(element(1) == std::vector<GLfloat>{5, 6, 7, 8});
+        REQUIRE(!webgles_test::glGetError());
+    }
+}
+
+TEST_CASE("**what is drawn behind shows only where something nearer was drawn first**", "[gdk::webgl1es2_scene]") {
+    initGL();
+
+    const auto pContext = webgl1es2_context::make();
+
+    const auto pShader = pContext->make_shader(
+        "attribute vec3 a_Position; uniform mat4 _MVP; void main(){ gl_Position = _MVP * vec4(a_Position, 1.0); }",
+        "uniform mediump vec4 _Color; void main(){ gl_FragColor = _Color; }");
+
+    const auto quad = [&](const float aLeft, const float aRight, const float aBottom, const float aTop,
+        const float aZ, const material::render_mode aMode, const vector4_type &aColour) {
+        const std::vector<float> positions{
+            aLeft, aBottom, aZ,   aRight, aBottom, aZ,   aRight, aTop, aZ,
+            aLeft, aBottom, aZ,   aRight, aTop, aZ,   aLeft, aTop, aZ};
+
+        auto pMaterial = pContext->make_material(pShader, aMode);
+        pMaterial->set_vector4("_Color", aColour);
+
+        auto pEntity = pContext->make_entity(pContext->make_model(model::usage_hint::upload_once,
+            model_data({{"a_Position", {positions, 3}}})), pMaterial);
+
+        pEntity->set_transform(vector3_type::zero, quaternion_type::identity);
+
+        return pEntity;
+    };
+
+    const auto pixel_at = [](const int aX, const int aY) {
+        std::array<unsigned char, 4> out{};
+
+        glReadPixels(aX, aY, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, out.data());
+
+        return out;
+    };
+
+    const std::array<unsigned char, 4> RED{255, 0, 0, 255}, GREEN{0, 255, 0, 255}, BLACK{0, 0, 0, 255};
+
+    const auto pScene = pContext->make_scene();
+
+    auto pCamera = pContext->make_camera();
+    pCamera->set_perspective_projection(1.0f, 0.1f, 100.0f, 1.0f);
+    pCamera->set_transform(vector3_type::zero, quaternion_type::identity);
+    pScene->add(pCamera);
+
+    const auto pWall = quad(0, 2, -3, 3, -5, material::render_mode::opaque, {1, 0, 0, 1});
+    pScene->add(pWall);
+
+    SECTION("behind the wall it is drawn over it; where nothing is in front of it, nothing is drawn")
+    {
+        const auto pHidden = quad(-1, 1, -1, 1, -10, material::render_mode::behind, {0, 1, 0, 1});
+        pScene->add(pHidden);
+
+        pScene->draw(FRAME_BUFFER_SIZE);
+
+        REQUIRE(pixel_at(220, 150) == GREEN);
+        REQUIRE(pixel_at(180, 150) == BLACK);
+        REQUIRE(pixel_at(300, 150) == RED);
+        REQUIRE(!webgles_test::glGetError());
+    }
+
+    SECTION("in front of the wall it is not drawn at all")
+    {
+        const auto pNear = quad(0, 1, -0.5f, 0.5f, -3, material::render_mode::behind, {0, 1, 0, 1});
+        pScene->add(pNear);
+
+        pScene->draw(FRAME_BUFFER_SIZE);
+
+        REQUIRE(pixel_at(260, 150) == RED);
+        REQUIRE(pixel_at(180, 150) == BLACK);
+        REQUIRE(!webgles_test::glGetError());
+    }
+
+    SECTION("drawn after what is transparent, so what that draws nearer hides it too")
+    {
+        const auto pHidden = quad(-1, 1, -1, 1, -10, material::render_mode::behind, {0, 1, 0, 1});
+        const auto pPane = quad(-2, 0, -3, 3, -6, material::render_mode::transparent, {0, 0, 1, 1});
+
+        pScene->add(pHidden);
+        pScene->add(pPane);
+
+        pScene->draw(FRAME_BUFFER_SIZE);
+
+        REQUIRE(pixel_at(180, 150) == GREEN);
+        REQUIRE(pixel_at(220, 150) == GREEN);
+        REQUIRE(!webgles_test::glGetError());
+    }
+
+    SECTION("after a frame ending on it, depth is written and tested nearer again, so the next frame is as before")
+    {
+        const auto pHidden = quad(-1, 1, -1, 1, -10, material::render_mode::behind, {0, 1, 0, 1});
+        pScene->add(pHidden);
+
+        pScene->draw(FRAME_BUFFER_SIZE);
+
+        GLboolean writing = GL_FALSE;
+        glGetBooleanv(GL_DEPTH_WRITEMASK, &writing);
+
+        GLint function = 0;
+        glGetIntegerv(GL_DEPTH_FUNC, &function);
+
+        REQUIRE(writing == GL_TRUE);
+        REQUIRE(function == GL_LESS);
+        REQUIRE(!webgles_test::glGetError());
+    }
+
+    SECTION("taken out, it is not drawn")
+    {
+        const auto pHidden = quad(-1, 1, -1, 1, -10, material::render_mode::behind, {0, 1, 0, 1});
+        pScene->add(pHidden);
+        pScene->remove(pHidden);
+
+        pScene->draw(FRAME_BUFFER_SIZE);
+
+        REQUIRE(pixel_at(220, 150) == RED);
         REQUIRE(!webgles_test::glGetError());
     }
 }

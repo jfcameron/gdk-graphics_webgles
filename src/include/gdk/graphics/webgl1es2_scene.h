@@ -130,6 +130,8 @@ namespace gdk::graphics {
         sorted_render_set m_translucent_set;
 
         render_set m_additive_set;
+
+        render_set m_behind_set;
     };
 }
 

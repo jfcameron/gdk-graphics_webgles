@@ -24,7 +24,10 @@ static inline void setface_culling_mode(const material::face_culling_mode aMode)
 }
 
 static inline void setRenderMode(const material::render_mode aRenderMode) {
-    glDepthMask(aRenderMode == material::render_mode::additive ? GL_FALSE : GL_TRUE);
+    const bool behind = aRenderMode == material::render_mode::behind;
+
+    glDepthMask(aRenderMode == material::render_mode::additive || behind ? GL_FALSE : GL_TRUE);
+    glDepthFunc(behind ? GL_GREATER : GL_LESS);
 
     if (aRenderMode == material::render_mode::opaque) {
         glDisable(GL_BLEND);
@@ -33,7 +36,8 @@ static inline void setRenderMode(const material::render_mode aRenderMode) {
 
     glEnable(GL_BLEND);
     switch(aRenderMode) {
-        case material::render_mode::transparent: 
+        case material::render_mode::transparent:
+        case material::render_mode::behind:
             glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); return;
         case material::render_mode::additive:
             glBlendFunc(GL_SRC_ALPHA, GL_ONE); return;
