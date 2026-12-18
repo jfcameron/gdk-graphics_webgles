@@ -31,6 +31,7 @@ if (TARGET gdkwindowing_glfw)
             "${CMAKE_CURRENT_LIST_DIR}/texture_test.cpp"
             "${CMAKE_CURRENT_LIST_DIR}/volume_texture_test.cpp"
             "${CMAKE_CURRENT_LIST_DIR}/webgles_conformance.cpp"
+            "${CMAKE_CURRENT_LIST_DIR}/wide_view_test.cpp"
 
         INCLUDE_DIRECTORIES
             "${CMAKE_CURRENT_LIST_DIR}"

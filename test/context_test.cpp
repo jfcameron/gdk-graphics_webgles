@@ -102,6 +102,24 @@ TEST_CASE("gdk::context::make_texture filtering", "[gdk::context]")
         REQUIRE(minification == GL_LINEAR);
     }
 
+    SECTION("a texture camera's colour texture is unfiltered unless filtering is asked for")
+    {
+        const auto [magnification, minification] = filters_of(pContext->make_texture_camera({4, 4})
+            ->color_texture());
+
+        REQUIRE(magnification == GL_NEAREST);
+        REQUIRE(minification == GL_NEAREST);
+    }
+
+    SECTION("a texture camera's colour texture opts in to filtering by its config")
+    {
+        const auto [magnification, minification] = filters_of(pContext->make_texture_camera({4, 4},
+            {.color_filter_mode = texture::filter_mode::smooth})->color_texture());
+
+        REQUIRE(magnification == GL_LINEAR);
+        REQUIRE(minification == GL_LINEAR);
+    }
+
     REQUIRE(!webgles_test::glGetError());
 }
 

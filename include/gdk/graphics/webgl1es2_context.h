@@ -29,6 +29,7 @@ namespace gdk::graphics {
 
         using graphics::context::make_material;
         using graphics::context::make_texture;
+        using graphics::context::make_texture_camera;
         using graphics::context::make_volume_texture;
 
         /// \brief a shader program from GLSL ES 1.00 source, checked against the context's profile
@@ -81,8 +82,8 @@ namespace gdk::graphics {
 
         [[nodiscard]] virtual screen_camera_ptr_type make_camera() override;
 
-        [[nodiscard]] virtual texture_camera_ptr_type make_texture_camera() override;
-        [[nodiscard]] virtual texture_camera_ptr_type make_texture_camera(const intvector2_type &aSize) override;
+        [[nodiscard]] virtual texture_camera_ptr_type make_texture_camera(const intvector2_type &aSize,
+            const texture_camera::config &aConfig) override;
 
         /// \throws gdk::graphics::exception the model or the material is not this context's
         [[nodiscard]] virtual entity_ptr_type make_entity(const const_model_ptr_type pModel,

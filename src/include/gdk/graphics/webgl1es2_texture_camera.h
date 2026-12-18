@@ -58,9 +58,11 @@ namespace gdk::graphics {
     ///@}
         
         /// \param aProfile what its textures are held to, or null
+        /// \param aColorFilterMode how its colour texture is read; its depth texture is read sharp
         /// \throws gdk::graphics::exception where the framebuffer cannot be completed
         explicit webgl1es2_texture_camera(const intvector2_type &aTextureSize = {1024, 1024},
-            std::shared_ptr<const profile> aProfile = {});
+            std::shared_ptr<const profile> aProfile = {},
+            texture::filter_mode aColorFilterMode = texture::filter_mode::sharp);
 
         ~webgl1es2_texture_camera() = default;
 

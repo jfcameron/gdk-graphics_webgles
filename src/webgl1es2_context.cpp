@@ -126,17 +126,14 @@ screen_camera_ptr_type webgl1es2_context::make_camera() {
     return std::make_shared<webgl1es2_screen_camera>();
 }
 
-texture_camera_ptr_type webgl1es2_context::make_texture_camera() {
-    return make_texture_camera({1024, 1024});
-}
-
-texture_camera_ptr_type webgl1es2_context::make_texture_camera(const intvector2_type &aSize) {
+texture_camera_ptr_type webgl1es2_context::make_texture_camera(const intvector2_type &aSize,
+    const texture_camera::config &aConfig) {
     if (aSize.x <= 0 || aSize.y <= 0) throw exception("webgl1es2_context::make_texture_camera: a size must be positive");
 
     if (m_pProfile)
         check_texture(*m_pProfile, static_cast<std::size_t>(aSize.x), static_cast<std::size_t>(aSize.y), true);
 
-    return std::make_shared<webgl1es2_texture_camera>(aSize, m_pProfile);
+    return std::make_shared<webgl1es2_texture_camera>(aSize, m_pProfile, aConfig.color_filter_mode);
 }
 
 entity_ptr_type webgl1es2_context::make_entity(const const_model_ptr_type pModel,

@@ -30,7 +30,7 @@ namespace {
 }
 
 webgl1es2_texture_camera::webgl1es2_texture_camera(const intvector2_type &aTextureSize,
-    std::shared_ptr<const profile> aProfile)
+    std::shared_ptr<const profile> aProfile, const texture::filter_mode aColorFilterMode)
 : webgl1es2_camera()
 , m_TextureSize(aTextureSize)
 , m_pProfile(std::move(aProfile))
@@ -67,7 +67,10 @@ webgl1es2_texture_camera::webgl1es2_texture_camera(const intvector2_type &aTextu
         .format = texture::format::rgb,
         .data = nullptr},
     texture::wrap_mode::clamped, texture::wrap_mode::clamped,
-    webgl1es2_texture::minification_filter::nearest, webgl1es2_texture::magnification_filter::nearest)) {
+    aColorFilterMode == texture::filter_mode::smooth
+        ? webgl1es2_texture::minification_filter::linear : webgl1es2_texture::minification_filter::nearest,
+    aColorFilterMode == texture::filter_mode::smooth
+        ? webgl1es2_texture::magnification_filter::linear : webgl1es2_texture::magnification_filter::nearest)) {
     m_pColorTexture->hold_to(m_pProfile);
 
     attach(m_FrameBufferHandle.get(), GL_COLOR_ATTACHMENT0, *m_pColorTexture, "colour texture");
