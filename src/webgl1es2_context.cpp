@@ -53,6 +53,13 @@ namespace {
     [[nodiscard]] graphics::limits limits_of_gl() {
         graphics::limits out;
         out.texture_size = static_cast<std::size_t>(webgl1es2_texture::getMaxTextureSize());
+        out.volume_size = [&out] {
+            std::size_t root = 1;
+
+            while ((root + 1) * (root + 1) * (root + 1) <= out.texture_size) ++root;
+
+            return root * root;
+        }();
 #if GDK_GRAPHICS_GLES
         out.non_power_of_two_textures = [] {
             const auto *const pExtensions = reinterpret_cast<const char *>(glGetString(GL_EXTENSIONS));
@@ -62,8 +69,8 @@ namespace {
 #else
         out.non_power_of_two_textures = true;
 #endif
-        out.texture_units = gl_integer(GL_MAX_TEXTURE_IMAGE_UNITS);
-        out.vertex_texture_units = gl_integer(GL_MAX_VERTEX_TEXTURE_IMAGE_UNITS);
+        out.vertex_textures = gl_integer(GL_MAX_VERTEX_TEXTURE_IMAGE_UNITS);
+        out.fragment_textures = gl_integer(GL_MAX_TEXTURE_IMAGE_UNITS);
         out.vertex_attributes = gl_integer(GL_MAX_VERTEX_ATTRIBS);
 #ifdef GL_MAX_VERTEX_UNIFORM_VECTORS
         out.vertex_uniform_vectors = gl_integer(GL_MAX_VERTEX_UNIFORM_VECTORS);
@@ -108,7 +115,7 @@ webgl1es2_context::webgl1es2_context(std::optional<graphics::profile> aProfile)
 : m_pState(std::make_shared<gl_state>())
 , m_Limits(limits_of_gl())
 , m_pProfile(aProfile ? std::make_shared<const graphics::profile>(std::move(*aProfile)) : nullptr) {
-    m_pState->limit_texture_units(limits().texture_units);
+    m_pState->limit_texture_units(limits().fragment_textures);
 
     glEnable(GL_DEPTH_TEST);
     glEnable(GL_SCISSOR_TEST);

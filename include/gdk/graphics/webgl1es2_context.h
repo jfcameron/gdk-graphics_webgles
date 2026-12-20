@@ -108,9 +108,9 @@ namespace gdk::graphics {
         [[nodiscard]] virtual texture_ptr_type make_texture() override;
 
         /// \brief a volume packed into a square 2D texture, which shaders read with `gdk_volume`
-        /// \throws gdk::graphics::exception for a volume that is not a cube, an edge that is not a perfect square (4, 9,
-        /// 16, 25...), or a packed texture past the device's or the profile's largest: an edge L packs L times sqrt(L)
-        /// across
+        /// \throws gdk::graphics::exception for a volume past the profile's largest, one that is not a cube, an edge
+        /// that is not a perfect square (4, 9, 16, 25...), or a packed texture past the device's or the profile's
+        /// largest: an edge L packs L times sqrt(L) across
         [[nodiscard]] virtual volume_texture_ptr_type make_volume_texture(const texture_data::volume_view &aVolumeData,
             const volume_texture::wrap_mode aWrapModeU, const volume_texture::wrap_mode aWrapModeV,
             const volume_texture::wrap_mode aWrapModeW, const volume_texture::filter_mode aFilterMode) override;

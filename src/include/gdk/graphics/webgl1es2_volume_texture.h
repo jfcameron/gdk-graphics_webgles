@@ -18,8 +18,8 @@ namespace gdk::graphics {
     /// texture L times sqrt(L) across, which `gdk_texture3D` and `gdk_volume` read
     class webgl1es2_volume_texture final : public volume_texture {
     public:
-        /// \throws gdk::graphics::exception for a volume that is not a cube, an edge that is not a perfect square, or a
-        /// packed texture past the device's or the profile's largest
+        /// \throws gdk::graphics::exception for a volume past the profile's largest, one that is not a cube, an edge
+        /// that is not a perfect square, or a packed texture past the device's or the profile's largest
         webgl1es2_volume_texture(const texture_data::volume_view &aView, wrap_mode aWrapModeU, wrap_mode aWrapModeV,
             wrap_mode aWrapModeW, filter_mode aFilterMode, std::shared_ptr<const profile> apProfile);
 

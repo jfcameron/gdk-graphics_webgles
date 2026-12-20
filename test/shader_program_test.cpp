@@ -571,7 +571,8 @@ TEST_CASE("a context's limits are the device's, at or above the es2 minimums", "
 
     const auto limits = gdk::graphics::webgl1es2_context::make()->limits();
 
-    REQUIRE(limits.texture_units >= 8);
+    REQUIRE(limits.fragment_textures >= 8);
+    REQUIRE(limits.volume_size >= 16);
     REQUIRE(limits.vertex_uniform_vectors >= 128);
     REQUIRE(limits.fragment_uniform_vectors >= 16);
 

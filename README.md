@@ -32,7 +32,7 @@ Beyond the interface, the context offers:
 - `adopt`, where GL's context is EGL's, which samples an EGLImage, a hardware decoder's frame say, in place.
 
 ### Volume textures
-ES 2 and WebGL 1 have no 3D textures, so a `volume_texture` is packed into a square 2D texture, its bytes in order: a cube whose edge L is a perfect square (4, 9, 16, 25...) packs into a texture L times sqrt(L) across, 64 for an edge of 16. Anything else is refused, as is a packed texture past the device's or the profile's largest. Every shader is given `gdk_volume`, which reads one at a position 0 to 1 on each axis, wrapped and filtered as it was made, from the uniforms its material sets for it where the shader declares them:
+ES 2 and WebGL 1 have no 3D textures, so a `volume_texture` is packed into a square 2D texture, its bytes in order: a cube whose edge L is a perfect square (4, 9, 16, 25...) packs into a texture L times sqrt(L) across, 64 for an edge of 16. Anything else is refused, as is a volume past the profile's largest and a packed texture past the device's or the profile's largest. Every shader is given `gdk_volume`, which reads one at a position 0 to 1 on each axis, wrapped and filtered as it was made, from the uniforms its material sets for it where the shader declares them:
 
 ```glsl
 uniform sampler2D _Light;

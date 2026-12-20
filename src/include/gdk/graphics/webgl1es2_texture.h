@@ -81,10 +81,10 @@ namespace gdk::graphics {
             linear
         };
 
+        //! what GL keeps the texels in. GLES 2 has no format that a shader reads r or rg from as the interface
+        /// promises (\see texture_data::format), so it keeps them as rgb, each texel expanded.
         enum class format {
-            alpha,
             depth,
-            luminance_alpha,
             rgb,
             rgba,
         };

@@ -466,7 +466,7 @@ int main() {
             uv = clamp(uv, 0.1, 0.9); //hiding UV seams
             uv *= _NormalizedTileSize;
 
-            vec2 texColor = gdk_texture3D(_BlockTypeVolumetricTexture, _BlockTypeVolumetricTexture_Size, vec2(0.5, 0.5), blockPosition).ra;
+            vec2 texColor = gdk_texture3D(_BlockTypeVolumetricTexture, _BlockTypeVolumetricTexture_Size, vec2(0.5, 0.5), blockPosition).rg;
             int lowByte = int(floor(texColor.x * 255. + 0.5));
             int highByte = int(floor(texColor.y * 255. + 0.5));
             int blockType = highByte * 256 + lowByte;
@@ -478,7 +478,7 @@ int main() {
             float xIndex = mod(float(lookupIndex), texWidth);
             float yIndex = floor(float(lookupIndex) / texWidth);
             vec2 texCoord = vec2((xIndex + 0.5) / texWidth, (yIndex + 0.5) / texHeight);
-            vec2 uvOffset = texture2D(_BlockTypeToUVMappingTexture, texCoord).ra; 
+            vec2 uvOffset = texture2D(_BlockTypeToUVMappingTexture, texCoord).rg;
 
             uv += uvOffset;
             vec4 texel = texture2D(_TilesetTexture, uv);

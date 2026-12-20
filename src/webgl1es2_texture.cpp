@@ -31,12 +31,34 @@ using namespace gdk::graphics;
 
 static inline webgl1es2_texture::format textureFormatToWebGL1ES2TextureFormat(const texture::format aValue) {
     switch(aValue) {
-        case texture::format::grey: return webgl1es2_texture::format::alpha;
-        case texture::format::rg: return webgl1es2_texture::format::luminance_alpha;
+        case texture::format::r:
+        case texture::format::rg:
         case texture::format::rgb: return webgl1es2_texture::format::rgb;
         case texture::format::rgba: return webgl1es2_texture::format::rgba;
     }
     throw exception("unhandled format type");
+}
+
+namespace {
+    //! texels as GL keeps them: as given, or expanded where GL keeps them in a format of more channels
+    struct kept_texels final {
+        texture_data::channel_data expanded;
+        const texture_data::channel_type *pGiven;
+
+        [[nodiscard]] const texture_data::channel_type *data() const {
+            return expanded.empty() ? pGiven : expanded.data();
+        }
+    };
+
+    [[nodiscard]] kept_texels kept_texels_of(const texture_data::view &aView) {
+        const auto kept = aView.format == texture::format::rgba ? texture::format::rgba : texture::format::rgb;
+
+        if (!aView.data || kept == aView.format) return {{}, aView.data};
+
+        const auto channels = aView.width * aView.height * texture_data::channels_of(aView.format);
+
+        return {texture_data::expanded({aView.data, channels}, aView.format, kept), aView.data};
+    }
 }
 
 static inline GLint webGL1ES2TextureFormatToToGLint(const webgl1es2_texture::format aValue) {
@@ -54,8 +76,6 @@ static inline GLint webGL1ES2TextureFormatToToGLint(const webgl1es2_texture::for
 #endif
             return GL_DEPTH_COMPONENT;
         }
-        case webgl1es2_texture::format::alpha: return GL_ALPHA;
-        case webgl1es2_texture::format::luminance_alpha: return GL_LUMINANCE_ALPHA;
         case webgl1es2_texture::format::rgb: return GL_RGB;
         case webgl1es2_texture::format::rgba: return GL_RGBA;
     }
@@ -65,8 +85,6 @@ static inline GLint webGL1ES2TextureFormatToToGLint(const webgl1es2_texture::for
 //! the interface's name for a format a patch can be in, or none for depth, which takes none
 static inline std::optional<texture::format> interface_format_of(const webgl1es2_texture::format aValue) {
     switch (aValue) {
-        case webgl1es2_texture::format::alpha: return texture::format::grey;
-        case webgl1es2_texture::format::luminance_alpha: return texture::format::rg;
         case webgl1es2_texture::format::rgb: return texture::format::rgb;
         case webgl1es2_texture::format::rgba: return texture::format::rgba;
         case webgl1es2_texture::format::depth: return std::nullopt;
@@ -143,12 +161,14 @@ webgl1es2_texture::webgl1es2_texture(
     textureFormatToWebGL1ES2TextureFormat(aTextureView.format),
     aTextureView.width,
     aTextureView.height,
-    aTextureView.data,
+    kept_texels_of(aTextureView).data(),
     aWrapModeU,
     aWrapModeV,
     aMinFilter,
     aMagFilter) 
-{}
+{
+    m_Format = aTextureView.format;
+}
 
 static inline bool samples_mipmaps(const webgl1es2_texture::minification_filter aFilter) {
     return aFilter != webgl1es2_texture::minification_filter::linear
@@ -254,6 +274,8 @@ void webgl1es2_texture::update_data(const texture_data::view &aImageView) {
 
     auto format = webGL1ES2TextureFormatToToGLint(textureFormatToWebGL1ES2TextureFormat(aImageView.format));
 
+    const auto kept = kept_texels_of(aImageView);
+
     unpack_rows_as_packed();
     glTexImage2D(GL_TEXTURE_2D, 
         0, 
@@ -263,7 +285,7 @@ void webgl1es2_texture::update_data(const texture_data::view &aImageView) {
         0, 
         format,
         GL_UNSIGNED_BYTE, 
-        reinterpret_cast<const GLubyte *>(aImageView.data));
+        reinterpret_cast<const GLubyte *>(kept.data()));
 
     if (m_HasMipmaps) glGenerateMipmap(GL_TEXTURE_2D);
 
@@ -277,6 +299,8 @@ void webgl1es2_texture::update_data(const texture_data::view &aImageView,
     const size_t aOffsetX, const size_t aOffsetY) {
     check_patch(aImageView, aOffsetX, aOffsetY, m_CurrentDataWidth, m_CurrentDataHeight, m_Format);
 
+    const auto kept = kept_texels_of(aImageView);
+
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, m_Handle.get());
     unpack_rows_as_packed();
@@ -288,7 +312,7 @@ void webgl1es2_texture::update_data(const texture_data::view &aImageView,
         static_cast<GLsizei>(aImageView.height), 
         m_CurrentDataFormat,
         GL_UNSIGNED_BYTE, 
-        reinterpret_cast<const GLubyte *>(aImageView.data));
+        reinterpret_cast<const GLubyte *>(kept.data()));
 
     if (m_HasMipmaps) glGenerateMipmap(GL_TEXTURE_2D);
 }

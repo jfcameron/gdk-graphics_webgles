@@ -19,11 +19,12 @@ profile gdk::graphics::es2_minimum() {
     profile out{"es2_minimum", {}};
 
     out.most.texture_size = 64;
+    out.most.volume_size = 16;
     out.most.non_power_of_two_textures = false;
     out.most.vertex_uniform_vectors = 128;
     out.most.fragment_uniform_vectors = 16;
-    out.most.texture_units = 8;
-    out.most.vertex_texture_units = 0;
+    out.most.vertex_textures = 0;
+    out.most.fragment_textures = 8;
     out.most.vertex_attributes = 8;
     out.most.varying_vectors = 8;
 
@@ -259,8 +260,8 @@ void gdk::graphics::check_es2_shader(const profile &aProfile, const std::string_
         "vertex uniform vectors");
     refuse_past(fragment.uniformVectors, most.fragment_uniform_vectors, "a fragment shader's uniform vectors",
         "fragment uniform vectors");
-    refuse_past(fragment.samplers, most.texture_units, "a fragment shader's samplers", "texture units");
-    refuse_past(vertex.samplers, most.vertex_texture_units, "a vertex shader's samplers", "vertex texture units");
+    refuse_past(vertex.samplers, most.vertex_textures, "a vertex shader's samplers", "vertex textures");
+    refuse_past(fragment.samplers, most.fragment_textures, "a fragment shader's samplers", "fragment textures");
     refuse_past(vertex.attributeVectors, most.vertex_attributes, "a vertex shader's attribute vectors",
         "vertex attributes");
     refuse_past(vertex.varyingVectors, most.varying_vectors, "a vertex shader's varying vectors", "varying vectors");

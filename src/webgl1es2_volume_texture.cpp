@@ -9,17 +9,6 @@
 using namespace gdk::graphics;
 
 namespace {
-    [[nodiscard]] std::size_t channels_of(const texture_data::format aFormat) {
-        switch (aFormat) {
-            case texture_data::format::grey: return 1;
-            case texture_data::format::rg: return 2;
-            case texture_data::format::rgb: return 3;
-            case texture_data::format::rgba: return 4;
-        }
-
-        return 0;
-    }
-
     [[nodiscard]] std::size_t whole_root_of(const std::size_t aNumber) {
         std::size_t root = 0;
 
@@ -30,6 +19,8 @@ namespace {
 
     [[nodiscard]] std::size_t packed_side(const texture_data::volume_view &aView,
         const std::shared_ptr<const profile> &apProfile) {
+        if (apProfile) check_volume(*apProfile, aView.width, aView.height, aView.depth);
+
         const auto edge = aView.width;
 
         if (!edge || aView.height != edge || aView.depth != edge)
@@ -92,7 +83,7 @@ void webgl1es2_volume_texture::update_data(const texture_data::volume_view &aVie
 
     if (!aView.data || !aView.width) return;
 
-    const auto channels = channels_of(aView.format);
+    const auto channels = texture_data::channels_of(aView.format);
 
     for (std::size_t slice = 0; slice < aView.depth; ++slice)
         for (std::size_t row = 0; row < aView.height; ++row) {

@@ -324,11 +324,9 @@ namespace {
             )V0G0N", R"V0G0N(
             uniform sampler2D _Texture;
             uniform mediump vec2 _At;
-            uniform mediump float _Grey;
 
             void main() {
-                lowp vec4 texel = texture2D(_Texture, _At);
-                gl_FragColor = _Grey > 0.5 ? vec4(texel.a, 0.0, 0.0, 1.0) : vec4(texel.rgb, 1.0);
+                gl_FragColor = vec4(texture2D(_Texture, _At).rgb, 1.0);
             }
             )V0G0N");
 
@@ -359,9 +357,8 @@ namespace {
         }
 
         [[nodiscard]] std::vector<std::array<int, 3>> texels(const std::shared_ptr<webgl1es2_texture> &aTexture,
-            const int aWidth, const int aHeight, const bool aGrey) {
+            const int aWidth, const int aHeight) {
             pMaterial->set_texture("_Texture", aTexture);
-            pMaterial->set_float("_Grey", aGrey ? 1.0f : 0.0f);
 
             std::vector<std::array<int, 3>> out;
 
@@ -375,7 +372,7 @@ namespace {
                     std::array<std::uint8_t, 4> pixel{};
                     glReadPixels(1, 1, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel.data());
 
-                    out.push_back(aGrey ? std::array<int, 3>{pixel[0], 0, 0} : std::array<int, 3>{pixel[0], pixel[1], pixel[2]});
+                    out.push_back({pixel[0], pixel[1], pixel[2]});
                 }
 
             return out;
@@ -395,43 +392,43 @@ TEST_CASE("**rows that aren't a multiple of 4 bytes are read as they are packed*
 
     using wrap = texture::wrap_mode;
 
-    const std::vector<texture_data::channel_type> grey{10, 20, 30, 40, 50, 60};
-    const std::vector<std::array<int, 3>> greyTexels{{10, 0, 0}, {20, 0, 0}, {30, 0, 0}, {40, 0, 0}, {50, 0, 0}, {60, 0, 0}};
+    const std::vector<texture_data::channel_type> red{10, 20, 30, 40, 50, 60};
+    const std::vector<std::array<int, 3>> redTexels{{10, 0, 0}, {20, 0, 0}, {30, 0, 0}, {40, 0, 0}, {50, 0, 0}, {60, 0, 0}};
 
     const std::vector<texture_data::channel_type> rgb{
         10, 11, 12, 20, 21, 22, 30, 31, 32,
         40, 41, 42, 50, 51, 52, 60, 61, 62};
     const std::vector<std::array<int, 3>> rgbTexels{{10, 11, 12}, {20, 21, 22}, {30, 31, 32}, {40, 41, 42}, {50, 51, 52}, {60, 61, 62}};
 
-    const texture_data::view greyView{3, 2, texture::format::grey, grey.data()};
+    const texture_data::view redView{3, 2, texture::format::r, red.data()};
     const texture_data::view rgbView{3, 2, texture::format::rgb, rgb.data()};
 
     SECTION("made with them")
     {
         unpack_as_gl_starts();
-        const auto pGrey = std::make_shared<webgl1es2_texture>(greyView, wrap::clamped, wrap::clamped);
-        REQUIRE(probe.texels(pGrey, 3, 2, true) == greyTexels);
+        const auto pRed = std::make_shared<webgl1es2_texture>(redView, wrap::clamped, wrap::clamped);
+        REQUIRE(probe.texels(pRed, 3, 2) == redTexels);
 
         unpack_as_gl_starts();
         const auto pRgb = std::make_shared<webgl1es2_texture>(rgbView, wrap::clamped, wrap::clamped);
-        REQUIRE(probe.texels(pRgb, 3, 2, false) == rgbTexels);
+        REQUIRE(probe.texels(pRgb, 3, 2) == rgbTexels);
     }
 
     SECTION("given them, whole or over the top")
     {
         const std::vector<texture_data::channel_type> blank(18, 0);
 
-        const auto pWhole = std::make_shared<webgl1es2_texture>(texture_data::view{1, 1, texture::format::grey, blank.data()},
+        const auto pWhole = std::make_shared<webgl1es2_texture>(texture_data::view{1, 1, texture::format::r, blank.data()},
             wrap::clamped, wrap::clamped);
         unpack_as_gl_starts();
-        pWhole->update_data(greyView);
-        REQUIRE(probe.texels(pWhole, 3, 2, true) == greyTexels);
+        pWhole->update_data(redView);
+        REQUIRE(probe.texels(pWhole, 3, 2) == redTexels);
 
         const auto pOver = std::make_shared<webgl1es2_texture>(texture_data::view{3, 2, texture::format::rgb, blank.data()},
             wrap::clamped, wrap::clamped);
         unpack_as_gl_starts();
         pOver->update_data(rgbView, 0, 0);
-        REQUIRE(probe.texels(pOver, 3, 2, false) == rgbTexels);
+        REQUIRE(probe.texels(pOver, 3, 2) == rgbTexels);
     }
 
     REQUIRE(!webgles_test::glGetError());

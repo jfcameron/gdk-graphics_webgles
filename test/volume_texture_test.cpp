@@ -252,6 +252,17 @@ TEST_CASE("**a volume texture refuses what does not pack into a square, saying w
         REQUIRE_THROWS_WITH(make(0, 0, 0), Catch::Contains("must be a cube with texels"));
     }
 
+    SECTION("an edge past the profile's largest volume, said before its shape") {
+        auto small = es2_minimum();
+        small.most.volume_size = 4;
+
+        REQUIRE_THROWS_WITH(make(9, 9, 9, std::make_shared<const profile>(small)),
+            Catch::Contains("es2_minimum's largest volume of 4"));
+        REQUIRE_THROWS_WITH(make(16, 16, 5, std::make_shared<const profile>(small)),
+            Catch::Contains("largest volume of 4"));
+        REQUIRE_NOTHROW(make(4, 4, 4, std::make_shared<const profile>(small)));
+    }
+
     SECTION("packed past the profile's largest texture: an edge of 16 packs 64 across") {
         auto small = es2_minimum();
         small.most.texture_size = 32;

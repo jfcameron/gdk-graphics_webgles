@@ -40,11 +40,12 @@ TEST_CASE("**the spec profiles are the specs' guaranteed minimums**", "[profile]
 
     REQUIRE(es2.name == "es2_minimum");
     REQUIRE(es2.most.texture_size == 64);
+    REQUIRE(es2.most.volume_size == 16);
     REQUIRE_FALSE(es2.most.non_power_of_two_textures);
     REQUIRE(es2.most.vertex_uniform_vectors == 128);
     REQUIRE(es2.most.fragment_uniform_vectors == 16);
-    REQUIRE(es2.most.texture_units == 8);
-    REQUIRE(es2.most.vertex_texture_units == 0);
+    REQUIRE(es2.most.vertex_textures == 0);
+    REQUIRE(es2.most.fragment_textures == 8);
     REQUIRE(es2.most.vertex_attributes == 8);
     REQUIRE(es2.most.varying_vectors == 8);
 
@@ -97,12 +98,12 @@ TEST_CASE("**a shader is counted from its declarations, a stage at a time**", "[
             fragment_with("// " + repeated("uniform vec4 x_", 1) + "/*\n" + repeated("uniform vec4 y_", 20) + "*/")));
     }
 
-    SECTION("**samplers against texture units**, and none in a vertex shader") {
+    SECTION("**samplers against each stage's textures**, and none in a vertex shader") {
         REQUIRE_NOTHROW(check(vertex_with(""), fragment_with(repeated("uniform sampler2D t_", 8))));
         REQUIRE_THROWS_WITH(check(vertex_with(""), fragment_with(repeated("uniform sampler2D t_", 9))),
-            Catch::Contains("samplers 9, past webgl1_minimum's texture units of 8"));
+            Catch::Contains("samplers 9, past webgl1_minimum's fragment textures of 8"));
         REQUIRE_THROWS_WITH(check(vertex_with("uniform sampler2D u_Height;"), fragment_with("")),
-            Catch::Contains("vertex texture units of 0"));
+            Catch::Contains("vertex textures of 0"));
     }
 
     SECTION("**attributes and varyings**, eight of each") {
